@@ -1,0 +1,30 @@
+version: '3.9'
+services:
+  mongo:
+    image: mongo:7
+    container_name: mongo-rs0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--setParameter", "enableTestCommands=1"]
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  rs-init:
+    image: mongo:7
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ["bash", "-lc"]
+    command: >
+      "mongosh --host mongo:27017 -u root -p example --authenticationDatabase admin --eval \"rs.initiate({_id:'rs0', members:[{ _id:0, host:'mongo:27017'}]});\" && \
+      echo 'Replica set initiated'"
+volumes:
+  mongo_data:
